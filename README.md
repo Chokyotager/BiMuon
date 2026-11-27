@@ -1,0 +1,15 @@
+# BiMuon optimiser
+
+BiMuon is a memory-efficient, experimental orthogonalised matrix optimizer
+for deep neural networks that extends Muon and NorMuon with two-sided factored
+split-whitening. Before and after orthogonalising each hidden weight update via
+5-step Polar Express iterations, BiMuon preconditions both the row and column
+axes using lightweight 1-D factored second moments with per-axis RMS flooring,
+then applies larger-axis neuron normalisation, smooth cautious gradient alignment,
+and $\mu$P aspect-ratio RMS scaling—while routing embeddings, lm_head, and 1-D parameters
+to AdamW. It keeps persistent optimiser state within $<0.15\%$ of Muon (roughly half of AdamW)
+and matches Muon's peak scratch memory and matrix-multiply FLOPs, while delivering stronger
+convergence on small Transformer language modelling benchmarks.
+
+BiMuon was discovered through evolutionary algorithm search with GLM 5.3-Flash
+as the proposer mechanism, and refined with Gemini 4 Neon.
