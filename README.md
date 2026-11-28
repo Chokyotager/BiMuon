@@ -15,3 +15,8 @@ convergence on small Transformer language modelling benchmarks.
 
 SplitMuon was discovered through evolutionary algorithm search with GLM 5.3 Flash
 as the proposer mechanism, and refined with Gemini 4 Neon.
+
+A further refined version, SplitMuon-L, adds a proportional drift homeostat. Experimentally, it
+shows stronger performance than SplitMuon.
+
+![SplitMuon-L card](algorithm_card_2.png)
