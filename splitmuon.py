@@ -1,6 +1,6 @@
-"""BiMuon: Two-Sided Factored Split-Whitening Orthogonalized Optimizer for PyTorch.
+"""SplitMuon: Fast 1-D Factored Split-Whitening Orthogonalized Optimizer for PyTorch.
 
-BiMuon extends Muon / NorMuon with fast 1-D two-sided (row & column) factored
+SplitMuon extends Muon / NorMuon with fast 1-D two-sided (row & column) factored
 split-whitening around Polar Express orthogonalization, paired with decoupled
 Nesterov lookahead, larger-axis neuron normalization, global-RMS Smooth Cautious
 alignment, and exact muP aspect-ratio RMS scaling.
@@ -12,22 +12,22 @@ Key properties:
   - Built-in AdamW fallback for embeddings, lm_head, and 1-D parameters
 
 Quick start:
-    from bimuon import BiMuon
+    from splitmuon import SplitMuon
 
-    # Automatic parameter grouping (hidden >=2-D matrices -> BiMuon,
+    # Automatic parameter grouping (hidden >=2-D matrices -> SplitMuon,
     # embeddings / lm_head / 1-D params -> AdamW):
-    opt = BiMuon.from_model(model, lr=0.02, lr_adam=3e-3, wd=0.01)
+    opt = SplitMuon.from_model(model, lr=0.02, lr_adam=3e-3, wd=0.01)
 
     # Or manual parameter groups:
-    opt = BiMuon([
-        {"params": hidden_2d_params, "use_bimuon": True,  "lr": 0.02, "wd": 0.01},
-        {"params": embed_and_head,   "use_bimuon": False, "lr": 3e-3, "wd": 0.01},
-        {"params": norm_and_biases,  "use_bimuon": False, "lr": 3e-3, "wd": 0.0},
+    opt = SplitMuon([
+        {"params": hidden_2d_params, "use_splitmuon": True,  "lr": 0.02, "wd": 0.01},
+        {"params": embed_and_head,   "use_splitmuon": False, "lr": 3e-3, "wd": 0.01},
+        {"params": norm_and_biases,  "use_splitmuon": False, "lr": 3e-3, "wd": 0.0},
     ])
 
     # Apples-to-apples NorMuon baselines for ablation:
-    opt_nm_std = BiMuon.from_model(model, lr=0.02, lr_adam=3e-3, **BiMuon.NORMUON_STD)
-    opt_nm_v2  = BiMuon.from_model(model, lr=0.02, lr_adam=3e-3, **BiMuon.NORMUON_V2)
+    opt_nm_std = SplitMuon.from_model(model, lr=0.02, lr_adam=3e-3, **SplitMuon.NORMUON_STD)
+    opt_nm_v2  = SplitMuon.from_model(model, lr=0.02, lr_adam=3e-3, **SplitMuon.NORMUON_V2)
 """
 
 from collections import defaultdict
@@ -37,7 +37,7 @@ from typing import Iterable, Optional, Sequence, Tuple
 import torch
 
 
-__all__ = ["BiMuon", "nsfunc", "POLAR_EXPRESS_5", "MUON_NS"]
+__all__ = ["SplitMuon", "nsfunc", "POLAR_EXPRESS_5", "MUON_NS"]
 
 EPS = 1e-8
 WR_FLOOR = 0.02
@@ -92,10 +92,10 @@ def _vpow_1d(x: torch.Tensor, power: float) -> torch.Tensor:
     return x.pow(power)
 
 
-class BiMuon(torch.optim.Optimizer):
-    """BiMuon optimizer with fast 1-D factored split-whitening and AdamW fallback.
+class SplitMuon(torch.optim.Optimizer):
+    """SplitMuon optimizer with fast 1-D factored split-whitening and AdamW fallback.
 
-    Matrix update (r x c view of each hidden >=2-D param with use_bimuon=True):
+    Matrix update (r x c view of each hidden >=2-D param with use_splitmuon=True):
         M      = (1 - nesterov_alpha) * m_hat + nesterov_alpha * g
         sr, sc = floor_1d(vr^whiten_pre), floor_1d(vc^whiten_pre)  # O(r+c) vectors
         O      = PolarExpress((M / (sr * sc^T)) / ||...||_F)
@@ -162,7 +162,7 @@ class BiMuon(torch.optim.Optimizer):
             lr_adam=lr_adam,
             wd=wd,
             wr_floor=wr_floor,
-            use_bimuon=True,
+            use_splitmuon=True,
         )
         super().__init__(params, defaults)
         self.beta1 = beta1
@@ -195,11 +195,11 @@ class BiMuon(torch.optim.Optimizer):
         wd: float = 0.01,
         exclude_name_substrings: Iterable[str] = ("embed", "wte", "wpe", "lm_head", "head"),
         **kwargs,
-    ) -> "BiMuon":
-        """Build param groups automatically: hidden >=2-D matrices use BiMuon;
+    ) -> "SplitMuon":
+        """Build param groups automatically: hidden >=2-D matrices use SplitMuon;
         embeddings, lm_head, and 1-D params use AdamW (no weight decay on 1-D).
         """
-        bimuon_params, adam_decay, adam_nodecay = [], [], []
+        splitmuon_params, adam_decay, adam_nodecay = [], [], []
         seen = set()
         excl = tuple(s.lower() for s in exclude_name_substrings)
         for name, p in model.named_parameters():
@@ -209,31 +209,31 @@ class BiMuon(torch.optim.Optimizer):
             lname = name.lower()
             is_excluded = any(sub in lname for sub in excl)
             if p.dim() >= 2 and not is_excluded:
-                bimuon_params.append(p)
+                splitmuon_params.append(p)
             elif p.dim() >= 2:
                 adam_decay.append(p)
             else:
                 adam_nodecay.append(p)
 
         groups = []
-        if bimuon_params:
-            groups.append({"params": bimuon_params, "use_bimuon": True, "lr": lr, "wd": wd})
+        if splitmuon_params:
+            groups.append({"params": splitmuon_params, "use_splitmuon": True, "lr": lr, "wd": wd})
         if adam_decay:
-            groups.append({"params": adam_decay, "use_bimuon": False, "lr": lr_adam, "wd": wd})
+            groups.append({"params": adam_decay, "use_splitmuon": False, "lr": lr_adam, "wd": wd})
         if adam_nodecay:
-            groups.append({"params": adam_nodecay, "use_bimuon": False, "lr": lr_adam, "wd": 0.0})
+            groups.append({"params": adam_nodecay, "use_splitmuon": False, "lr": lr_adam, "wd": 0.0})
         return cls(groups, lr=lr, lr_adam=lr_adam, wd=wd, **kwargs)
 
     # ---- state helpers -------------------------------------------------
     def _needs_v(self) -> bool:
         return (self.whiten_pre != 0.0) or (self.whiten_post != 0.0)
 
-    def _init_state(self, p: torch.Tensor, use_bimuon: bool) -> None:
+    def _init_state(self, p: torch.Tensor, use_splitmuon: bool) -> None:
         st = self.state[p]
         dt = self.state_dtype or p.dtype
         st["t"] = 0
         st["m"] = torch.zeros_like(p, dtype=dt)
-        if use_bimuon and p.dim() >= 2:
+        if use_splitmuon and p.dim() >= 2:
             r = p.shape[0]
             c = p.numel() // r
             if self._needs_v():
@@ -292,25 +292,25 @@ class BiMuon(torch.optim.Optimizer):
             lr_adam = group.get("lr_adam", lr)
             wd = group["wd"]
             floor = group["wr_floor"]
-            use_bimuon_group = group.get("use_bimuon", True)
+            use_splitmuon_group = group.get("use_splitmuon", True)
 
             ps = [p for p in group["params"] if p.grad is not None]
             if not ps:
                 continue
 
-            bimuon_ps, adam_ps = [], []
+            splitmuon_ps, adam_ps = [], []
             for p in ps:
                 if p.grad.is_sparse:
-                    raise RuntimeError("BiMuon does not support sparse gradients.")
-                is_bimuon = use_bimuon_group and (p.dim() >= 2)
+                    raise RuntimeError("SplitMuon does not support sparse gradients.")
+                is_splitmuon = use_splitmuon_group and (p.dim() >= 2)
                 if "t" not in self.state[p]:
-                    self._init_state(p, use_bimuon=is_bimuon)
+                    self._init_state(p, use_splitmuon=is_splitmuon)
                 self.state[p]["t"] += 1
-                (bimuon_ps if is_bimuon else adam_ps).append(p)
+                (splitmuon_ps if is_splitmuon else adam_ps).append(p)
 
             # ---- AdamW path (1-D params, embeddings, lm_head) ----------
             if adam_ps:
-                a_lr = lr if not use_bimuon_group else lr_adam
+                a_lr = lr if not use_splitmuon_group else lr_adam
                 if wd > 0.0:
                     decay_adam = [p for p in adam_ps if p.dim() >= 2]
                     if decay_adam:
@@ -330,19 +330,19 @@ class BiMuon(torch.optim.Optimizer):
                     denom = (v / bc2).sqrt_().add_(EPS)
                     p.add_((m / denom).to(p.dtype), alpha=-(a_lr / bc1))
 
-            if not bimuon_ps:
+            if not splitmuon_ps:
                 continue
 
-            # ---- BiMuon path (hidden >=2-D matrices) -------------------
+            # ---- SplitMuon path (hidden >=2-D matrices) ----------------
             wr_of = {}
             if self.step_mode == "trust":
-                wrs = torch._foreach_norm(bimuon_ps)
-                wr_of = {id(p): w for p, w in zip(bimuon_ps, wrs)}
+                wrs = torch._foreach_norm(splitmuon_ps)
+                wr_of = {id(p): w for p, w in zip(splitmuon_ps, wrs)}
             if wd > 0.0:
-                torch._foreach_mul_(bimuon_ps, 1.0 - lr * wd)
+                torch._foreach_mul_(splitmuon_ps, 1.0 - lr * wd)
 
             groups = defaultdict(list)
-            for p in bimuon_ps:
+            for p in splitmuon_ps:
                 groups[(p.shape[0], p.numel() // p.shape[0])].append(p)
 
             k = self.ns_batch
