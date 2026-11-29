@@ -3,7 +3,7 @@
 SplitMuon is a memory-efficient, experimental orthogonalized matrix optimizer
 for deep neural networks that extends Muon and NorMuon with two-sided factored
 split-whitening. Before and after orthogonalizing each hidden weight update via
-5-step Polar Express iterations, BiMuon preconditions both the row and column
+5-step Polar Express iterations, SplitMuon preconditions both the row and column
 axes using lightweight 1-D factored second moments with per-axis RMS flooring,
 then applies larger-axis neuron normalization, smooth cautious gradient alignment,
 and µP aspect-ratio RMS scaling—while routing embeddings, lm_head, and 1-D parameters
