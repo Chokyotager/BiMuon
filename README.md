@@ -11,6 +11,8 @@ to AdamW. It keeps persistent optimizer state within < 0.15% of Muon (roughly ha
 and matches Muon's peak scratch memory and matrix-multiply FLOPs, while delivering stronger
 convergence on small Transformer language modelling benchmarks.
 
+**NOTE:** for best results, please use SplitMuon-P or SplitMuon-D. These are improved variants over the original.
+
 ![SplitMuon card](algorithm_card.png)
 
 SplitMuon was discovered through evolutionary algorithm search with GLM 5.3 Flash
@@ -20,3 +22,16 @@ A further refined version, SplitMuon-L, adds a proportional drift homeostat. Exp
 shows stronger performance than SplitMuon.
 
 ![SplitMuon-L card](algorithm_card_2.png)
+
+
+## Citation
+If you use SplitMuon in your work, please cite:
+
+```bibtex
+@software{lam2026splitmuon,
+  author = {Lam, Hilbert},
+  title  = {SplitMuon},
+  year   = {2026},
+  url    = {https://github.com/Chokyotager/SplitMuon}
+}
+```
