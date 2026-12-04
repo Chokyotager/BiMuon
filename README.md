@@ -11,7 +11,8 @@ to AdamW. It keeps persistent optimizer state within < 0.15% of Muon (roughly ha
 and matches Muon's peak scratch memory and matrix-multiply FLOPs, while delivering stronger
 convergence on small Transformer language modelling benchmarks.
 
-**NOTE:** for best results, please use SplitMuon-P or SplitMuon-D. These are improved variants over the original.
+>[!NOTE]
+>For best results, please use **SplitMuon-P**. This is an even more stable variant that requires less hyperparameter tuning.
 
 ![SplitMuon card](algorithm_card.png)
 
